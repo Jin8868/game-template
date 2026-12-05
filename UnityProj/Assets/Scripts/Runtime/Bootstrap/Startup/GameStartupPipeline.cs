@@ -16,10 +16,9 @@ namespace Game
         [Preserve]
         internal GameStartupPipeline()
         {
-            // 显式声明项目安装顺序，网络注册管理在进入首个页面前安装。
+            // 显式声明项目安装顺序，框架扩展在进入首个页面前完成注册。
             Add(new RegisterGameModelsStep());
             Add(new ConfigureFrameworkExtensionsStep());
-            Add(new InitializeGameNetworkStep());
         }
 
         internal GameStartupPipeline(params IGameStartupStep[] steps)
@@ -29,7 +28,7 @@ namespace Game
                 throw new ArgumentNullException(nameof(steps));
             }
 
-            foreach (var step in steps)
+            foreach (IGameStartupStep step in steps)
             {
                 Add(step);
             }
@@ -79,10 +78,9 @@ namespace Game
             for (int index = 0; index < m_steps.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var step = m_steps[index];
+                IGameStartupStep step = m_steps[index];
                 m_startedStepCount = index + 1;
-                var startedAt = DateTime.UtcNow;
-                // 具体阶段与子步骤进度由业务步骤报告，管线只组织执行顺序。
+                DateTime startedAt = DateTime.UtcNow;
                 AlloyDebug.Log($"[GameStartup] 开始：{step.Name}");
                 try
                 {
@@ -96,17 +94,20 @@ namespace Game
                 }
                 catch (Exception exception)
                 {
-                    var failedElapsed = DateTime.UtcNow - startedAt;
+                    TimeSpan failedElapsed = DateTime.UtcNow - startedAt;
                     AlloyDebug.Error($"[GameStartup] {step.Name} 失败，耗时 {failedElapsed.TotalMilliseconds:F1} ms");
                     loadingSession?.Fail(exception);
                     throw;
                 }
-                var elapsed = DateTime.UtcNow - startedAt;
+
+                TimeSpan elapsed = DateTime.UtcNow - startedAt;
                 AlloyDebug.Log($"[GameStartup] 完成：{step.Name}，耗时 {elapsed.TotalMilliseconds:F1} ms");
             }
         }
 
-        /// <summary>逆序释放已经开始执行的业务功能，等待异步资源清理完成。</summary>
+        /// <summary>
+        /// 逆序释放已经开始执行的业务功能，等待异步资源清理完成。
+        /// </summary>
         /// <returns>所有已启动步骤的清理任务。</returns>
         public async UniTask ShutdownAsync()
         {
@@ -114,7 +115,7 @@ namespace Game
             while (m_startedStepCount > 0)
             {
                 m_startedStepCount--;
-                var step = m_steps[m_startedStepCount];
+                IGameStartupStep step = m_steps[m_startedStepCount];
                 try
                 {
                     if (step is IUniTaskAsyncDisposable asyncDisposable)

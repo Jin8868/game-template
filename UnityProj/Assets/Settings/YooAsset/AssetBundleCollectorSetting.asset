@@ -90,6 +90,14 @@ MonoBehaviour:
         FilterRuleName: CollectPrefab
         AssetTags: 
         UserData: 
+      - CollectPath: Packages/com.alloy.framework/Runtime/Res/Prefabs/Framework/GM
+        CollectorGUID: d029abad7f5c49089992905969d1c38d
+        CollectorType: 0
+        AddressRuleName: AddressByAlloyFrameworkResPath
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectPrefab
+        AssetTags:
+        UserData:
     - GroupName: materials
       GroupDesc: Material resources
       AssetTags: 
@@ -103,16 +111,16 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
-    - GroupName: audioSettings
-      GroupDesc: Wwise initialization settings
+    - GroupName: audio
+      GroupDesc: Unity gameplay audio clips
       AssetTags: 
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/Wwise/ScriptableObjects/AkWwiseInitializationSettings.asset
-        CollectorGUID: 26c7ef5c1922a194eaeccb35ae68f3e8
+      - CollectPath: Assets/Res/Audio
+        CollectorGUID: 6254a638c1444a89953339a807cdf100
         CollectorType: 0
-        AddressRuleName: AddressWwiseInitializationSettings
-        PackRuleName: PackSeparately
+        AddressRuleName: AddressByResPath
+        PackRuleName: PackDirectory
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
@@ -140,84 +148,5 @@ MonoBehaviour:
         AddressRuleName: AddressByResPath
         PackRuleName: PackSeparately
         FilterRuleName: CollectHotUpdateScene
-        AssetTags: 
-        UserData: 
-    - GroupName: videoSubtitles
-      GroupDesc: External SRT subtitle text assets
-      AssetTags: 
-      ActiveRuleName: EnableGroup
-      Collectors:
-      - CollectPath: Assets/Res/Video
-        CollectorGUID: 292c8f51de9587e4b95253590fa88996
-        CollectorType: 0
-        AddressRuleName: AddressByResPath
-        PackRuleName: PackSeparately
-        FilterRuleName: CollectPulseSubtitle
-        AssetTags: 
-        UserData: 
-  - PackageName: AudioPackage
-    PackageDesc: Wwise raw audio content
-    EnableAddressable: 1
-    SupportExtensionless: 1
-    LocationToLower: 0
-    IncludeAssetGUID: 0
-    AutoCollectShaders: 0
-    IgnoreRuleName: RawFileIgnoreRule
-    Groups:
-    - GroupName: wwiseAudio
-      GroupDesc: Manifest and referenced platform banks and media
-      AssetTags: 
-      ActiveRuleName: EnableGroup
-      Collectors:
-      - CollectPath: Assets/Res/WwiseAudio
-        CollectorGUID: 
-        CollectorType: 0
-        AddressRuleName: AddressWwiseAudio
-        PackRuleName: PackRawFile
-        FilterRuleName: CollectWwiseAudio
-        AssetTags: 
-        UserData: 
-  - PackageName: CodePackage
-    PackageDesc: HybridCLR assemblies and baseline metadata
-    EnableAddressable: 1
-    SupportExtensionless: 1
-    LocationToLower: 0
-    IncludeAssetGUID: 0
-    AutoCollectShaders: 0
-    IgnoreRuleName: RawFileIgnoreRule
-    Groups:
-    - GroupName: hotUpdateCode
-      GroupDesc: Verified runtime assemblies and AOT metadata
-      AssetTags: 
-      ActiveRuleName: EnableGroup
-      Collectors:
-      - CollectPath: Assets/Res/HotUpdateCode
-        CollectorGUID: 
-        CollectorType: 0
-        AddressRuleName: AddressByResPath
-        PackRuleName: PackRawFile
-        FilterRuleName: CollectAll
-        AssetTags: 
-        UserData: 
-  - PackageName: VideoPackage
-    PackageDesc: Pulse raw video files
-    EnableAddressable: 1
-    SupportExtensionless: 1
-    LocationToLower: 0
-    IncludeAssetGUID: 0
-    AutoCollectShaders: 0
-    IgnoreRuleName: RawFileIgnoreRule
-    Groups:
-    - GroupName: pulseVideos
-      GroupDesc: Individually downloadable Pulse files
-      AssetTags: 
-      ActiveRuleName: EnableGroup
-      Collectors:
-      - CollectPath: Assets/Res/Video
-        CollectorGUID: 292c8f51de9587e4b95253590fa88996
-        CollectorType: 0
-        AddressRuleName: AddressByResPath
-        PackRuleName: PackRawFile
-        FilterRuleName: CollectPulseVideo
         AssetTags: 
         UserData: 

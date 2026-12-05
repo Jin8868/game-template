@@ -3,20 +3,26 @@
   "rootNamespace": "Game",
   "references": [
     "Alloy.Runtime",
+    "Alloy.TMP",
     "Luban.Runtime",
     "UniTask",
-    "PulseVideoPlayer",
-    "PulseVideoPlayer.UI",
     "Unity.TextMeshPro",
-    "Unity.ugui"
+    "Unity.ugui",
+    "YooAsset"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
-  "allowUnsafeCode": true,
+  "allowUnsafeCode": false,
   "overrideReferences": false,
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.code-philosophy.luban",
+      "expression": "",
+      "define": "ALLOYLUBAN"
+    }
+  ],
   "noEngineReferences": false
 }

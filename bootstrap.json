@@ -1,7 +1,7 @@
 {
   "framework": {
     "repository": "git@github.com:Jin8868/AlloyFramework.git",
-    "branch": "main",
+    "branch": "minigame",
     "directory": "AlloyFramework"
   },
   "unity": {

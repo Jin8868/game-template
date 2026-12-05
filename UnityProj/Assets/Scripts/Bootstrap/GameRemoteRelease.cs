@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using AlloyFramework;
-using AlloyFramework.HybridCLR;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -11,16 +10,16 @@ namespace Game
 {
     internal static class GameRemoteRelease
     {
-        private static GameHotUpdateSettings m_settings; // 启动前读取的 AOT 配置。
-        private static GameReleaseManifest m_release; // 本次启动固定的发布描述。
-        private static string m_baselineURL; // 当前平台、渠道和主包基线的根地址。
+        private static GameHotUpdateSettings m_settings; // 启动前读取的资源发布配置。
+        private static FrameworkReleaseManifest m_release; // 本次启动固定的发布描述。
+        private static string m_channelURL; // 当前平台和渠道的发布根地址。
 
         internal static void Configure(GameHotUpdateSettings settings)
         {
             // 显式清理设置，支持关闭域重载后的重复编辑器运行。
             m_settings = settings;
             m_release = null;
-            m_baselineURL = null;
+            m_channelURL = null;
             ResourceSettings.StartupPreparation = null;
             ResourceSettings.PackageVersionProvider = null;
             ResourceSettings.RemoteUrlProvider = null;
@@ -41,21 +40,27 @@ namespace Game
 
         private static async UniTask PrepareAsync(CancellationToken cancellationToken)
         {
-            TextAsset asset = Resources.Load<TextAsset>("AlloyHotUpdateIdentity");
-            HotUpdatePlayerIdentity identity = asset == null ? null :
-                JsonUtility.FromJson<HotUpdatePlayerIdentity>(asset.text);
-            if (identity == null || !GameHotUpdateSettings.IsPathSegment(identity.Platform) ||
-                !GameHotUpdateSettings.IsPathSegment(identity.BaselineID))
+            // 发布指针按构建目标和渠道定位，若存在主包身份则按基线隔离兼容资源。
+            string platform = GetPlatform();
+            m_channelURL = m_settings.ServerURL + "/" + platform + "/" + m_settings.Channel;
+            TextAsset identityAsset = Resources.Load<TextAsset>("AlloyHotUpdateIdentity");
+            if (identityAsset != null)
             {
-                throw new InvalidOperationException("主包身份缺失，请通过一键主包工具构建。");
+                HotUpdatePlayerIdentity identity = JsonUtility.FromJson<HotUpdatePlayerIdentity>(identityAsset.text);
+                if (identity == null || identity.Platform != platform ||
+                    !GameHotUpdateSettings.IsPathSegment(identity.BaselineID))
+                {
+                    throw new InvalidOperationException("内嵌的主包资源身份无效或与当前平台不匹配。");
+                }
+
+                m_channelURL += "/baselines/" + identity.BaselineID;
             }
-            m_baselineURL = m_settings.ServerURL + "/" + identity.Platform + "/" +
-                m_settings.Channel + "/" + identity.BaselineID;
-            string url = m_baselineURL + "/release.json";
-            StartupLoading.ReportOperation(EStartupLoadingStage.CheckingRelease, "检查热更新版本");
+
+            string url = m_channelURL + "/release.json";
+            StartupLoading.ReportOperation(EStartupLoadingStage.CheckingRelease, "检查资源版本");
             for (int attempt = 0; attempt <= m_settings.RequestRetryCount; attempt++)
             {
-                // 每次重试独立请求；取消时释放请求并终止网络传输。
+                // 每次重试独立请求；取消时释放请求并终止传输。
                 using (UnityWebRequest request = UnityWebRequest.Get(url))
                 {
                     request.timeout = m_settings.RequestTimeoutSeconds;
@@ -66,16 +71,18 @@ namespace Game
                         {
                             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
                         }
+
                         cancellationToken.ThrowIfCancellationRequested();
                         if (request.result == UnityWebRequest.Result.Success)
                         {
-                            GameReleaseManifest release = JsonUtility.FromJson<GameReleaseManifest>(
+                            FrameworkReleaseManifest release = JsonUtility.FromJson<FrameworkReleaseManifest>(
                                 request.downloadHandler.text);
-                            ValidateRelease(release, identity);
+                            ValidateRelease(release, platform);
                             m_release = release;
-                            Debug.Log($"[HotUpdate] 已固定发布 {release.ReleaseID}，基线={release.BaselineID}");
+                            Debug.Log($"[YooAsset] 已固定资源发布 {release.ReleaseID}，平台={platform}");
                             return;
                         }
+
                         if (attempt == m_settings.RequestRetryCount)
                         {
                             throw new InvalidOperationException($"发布信息请求失败：{url}，{request.error}");
@@ -89,19 +96,41 @@ namespace Game
                         }
                     }
                 }
+
                 await UniTask.Delay(1000, cancellationToken: cancellationToken);
             }
         }
 
-        private static void ValidateRelease(GameReleaseManifest release, HotUpdatePlayerIdentity identity)
+        private static string GetPlatform()
         {
-            if (release == null || release.Platform != identity.Platform || release.BaselineID != identity.BaselineID ||
+#if UNITY_EDITOR
+            return UnityEditor.EditorUserBuildSettings.activeBuildTarget.ToString();
+#elif UNITY_WEIXINMINIGAME
+            return "WeixinMiniGame";
+#elif UNITY_WEBGL
+            return "WebGL";
+#elif UNITY_ANDROID
+            return "Android";
+#elif UNITY_IOS
+            return "iOS";
+#elif UNITY_STANDALONE_WIN
+            return "StandaloneWindows64";
+#else
+            throw new InvalidOperationException("当前平台尚未配置远端资源发布。");
+#endif
+        }
+
+        private static void ValidateRelease(FrameworkReleaseManifest release, string platform)
+        {
+            if (release == null || release.Platform != platform ||
                 !GameHotUpdateSettings.IsPathSegment(release.ReleaseID) || release.Packages == null)
             {
-                throw new InvalidOperationException("远端发布的平台或基线与当前主包不匹配。");
+                throw new InvalidOperationException("远端发布缺失、格式无效或平台与当前主包不匹配。");
             }
+
+            // 确保包名和版本可用于发布路径，并校验默认资源包齐备。
             var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (GameReleasePackage package in release.Packages)
+            foreach (FrameworkReleasePackage package in release.Packages)
             {
                 if (package == null || !GameHotUpdateSettings.IsPathSegment(package.Name) ||
                     !GameHotUpdateSettings.IsPathSegment(package.Version) || !names.Add(package.Name))
@@ -109,10 +138,10 @@ namespace Game
                     throw new InvalidOperationException("远端发布包含非法包名、版本或重复包。");
                 }
             }
-            if (!names.Contains(ResourceSettings.DefaultPackageName) || !names.Contains("AudioPackage") ||
-                (m_settings.CodeMode == EGameCodeMode.HybridCLR && !names.Contains("CodePackage")))
+
+            if (!names.Contains(ResourceSettings.DefaultPackageName))
             {
-                throw new InvalidOperationException("远端发布缺少当前主包必需的资源包。");
+                throw new InvalidOperationException("远端发布缺少默认资源包。");
             }
         }
 
@@ -120,7 +149,7 @@ namespace Game
         {
             if (m_release != null)
             {
-                foreach (GameReleasePackage package in m_release.Packages)
+                foreach (FrameworkReleasePackage package in m_release.Packages)
                 {
                     if (package.Name == packageName)
                     {
@@ -128,13 +157,14 @@ namespace Game
                     }
                 }
             }
+
             throw new InvalidOperationException($"本次发布没有指定资源包版本：{packageName}");
         }
 
         private static string GetRemoteURL(string packageName, string fileName)
         {
             GetPackageVersion(packageName);
-            return m_baselineURL + "/releases/" + m_release.ReleaseID + "/" + packageName + "/" +
+            return m_channelURL + "/releases/" + m_release.ReleaseID + "/" + packageName + "/" +
                 Uri.EscapeDataString(fileName);
         }
     }
